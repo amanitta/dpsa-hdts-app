@@ -1,0 +1,95 @@
+/* app_styles.css: global styles for the Shiny app */
+
+body {
+  font-family: "Segoe UI", Arial, sans-serif;
+  color: #222;
+}
+
+/* h4, .table-title, h4.table-title {
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-weight: bold;
+  text-align: center;
+  color: #2e2e2e;
+  margin-top: 20px;
+  margin-bottom: 10px;
+} */
+
+.dataTable th, .dataTable td {
+  font-size: 14px;
+}
+
+/* Fix header and sidebar; scroll only main content */
+/* Adjust values if your header height or sidebar width differ */
+/* Header (shinydashboard) */
+.skin-blue .main-header, .main-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1100;
+}
+
+/* Sidebar */
+.skin-blue .main-sidebar, .skin-blue .left-side, .main-sidebar, .left-side {
+  position: fixed;
+  top: 50px; /* header height */
+  left: 0;
+  bottom: 0;
+  width: 230px; /* default shinydashboard sidebar width */
+  overflow: hidden; /* keep sidebar static (no scroll together with body) */
+  z-index: 1000;
+}
+
+/* Sidebar menu internal scroll if content overflows */
+.main-sidebar .sidebar, .sidebar-menu {
+  height: calc(100vh - 50px);
+  overflow-y: auto; /* allow scrolling inside the sidebar itself if needed */
+  padding-top: 4px !important; /* less buffer from top */
+  scrollbar-width: none; /* Firefox: hide scrollbar */
+}
+.main-sidebar .sidebar::-webkit-scrollbar, .sidebar-menu::-webkit-scrollbar {
+  display: none; /* Chrome/Safari: hide scrollbar */
+}
+
+/* Content area positions itself beside fixed sidebar and under header */
+.content-wrapper, .right-side {
+  position: relative;
+  margin-top: 50px;   /* header height */
+  margin-left: 230px; /* sidebar width */
+  height: calc(100vh - 50px);
+  overflow-y: auto;   /* only this should scroll */
+}
+
+/* Ensure the body/page itself doesn't create extra scrollbars */
+html, body {
+  height: 100%;
+  overflow-x: hidden; /* Only hide horizontal overflow, allow vertical */
+}
+
+/* Add sidebar toggle functionality */
+.sidebar-collapse .content-wrapper,
+.sidebar-collapse .right-side {
+  margin-left: 0 !important; /* When sidebar is collapsed, content takes full width */
+  transition: margin-left 0.3s ease-in-out;
+}
+
+.sidebar-collapse .main-sidebar {
+  transform: translateX(-230px); /* Hide sidebar off-screen when collapsed */
+  transition: transform 0.3s ease-in-out;
+}
+
+.main-sidebar {
+  transition: transform 0.3s ease-in-out; /* Smooth sidebar animation */
+}
+
+.content-wrapper, .right-side {
+  transition: margin-left 0.3s ease-in-out; /* Smooth content area adjustment */
+}
+
+/* Ensure sidebar toggle button is visible and functional */
+.sidebar-toggle {
+  display: block !important;
+  cursor: pointer;
+}
+
+/* Add more global styles as needed */

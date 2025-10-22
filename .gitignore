@@ -1,0 +1,13 @@
+*pycache*
+**/data/
+.vscode
+**/auxiliary/
+**/img/
+.env
+
+# latex support files
+tikz-er2.sty
+*.log
+*.out
+*.aux
+example.bib
