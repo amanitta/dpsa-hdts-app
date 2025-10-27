@@ -5,6 +5,6 @@ account: amanitta
 server: shinyapps.io
 hostUrl: https://api.shinyapps.io/v1
 appId: 15829354
-bundleId: 11067558
+bundleId: 11088456
 url: https://amanitta.shinyapps.io/hdts-app/
 version: 1

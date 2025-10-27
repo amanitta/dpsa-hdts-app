@@ -22,6 +22,10 @@ defineSeriesServer <- function(id) {
     # Path to the FRED-QD CSV file
     csv_file_path <- "./data/2025-08-QD.csv"
 
-    defineSeriesSelectSubmoduleServer("series_select", input_file = csv_file_path, default_series = c("PCESVx", "DPIC96", "USEPUINDXM"))
+    # Call the series select submodule and return its filtered data
+    series_data <- defineSeriesSelectSubmoduleServer("series_select", input_file = csv_file_path, default_series = c("PCESVx", "DPIC96", "USEPUINDXM"))
+    
+    # Return the filtered data for use by other modules
+    return(series_data)
   })
 }

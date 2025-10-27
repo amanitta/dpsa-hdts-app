@@ -9,7 +9,7 @@ defineUnemploymentUI <- function(id) {
     fluidPage(
       h2("Unemployment Analysis with Stock and Watson Diffusion Index"),
       p("This tool analyzes unemployment data using the Stock and Watson diffusion index methodology. 
-        It provides unemployment rate visualization and forecasting capabilities with configurable 
+        It provides unemployment rate visualization and forecasting with configurable 
         diffusion indices."),
       br(),
       
@@ -25,12 +25,6 @@ defineUnemploymentUI <- function(id) {
         # Forecasting Tab
         tabPanel("Diffusion Index Forecasting", 
           value = "forecast",
-          br(),
-          div(
-            style = "background-color: #f8f9fa; padding: 10px; border-radius: 5px; margin-bottom: 15px;",
-            p(strong("Note:"), " First differences are recommended for diffusion index analysis as they are typically stationary and better suited for forecasting unemployment rate changes.", 
-              style = "margin: 0; color: #495057;")
-          ),
           defineUnemploymentForecastUI(ns("unemployment_forecast"))
         )
       )

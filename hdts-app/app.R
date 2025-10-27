@@ -2,7 +2,7 @@
 library(shiny)
 
 options(shiny.port = 4384, shiny.autoreload = TRUE)
-setwd("c:/Users/M033247/GitHub/dspa-hdts-app/hdts-app")
+setwd("c:/Users/M033247/GitLab/dspa-dg-project/HDTS/project/code/shiny_app")
 
 source("global.R")
 source("ui.R")

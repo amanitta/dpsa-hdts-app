@@ -6,9 +6,10 @@ ui <- dashboardPage(
   dashboardSidebar(
     sidebarMenu(
       menuItem("Home", tabName = "home", icon = icon("home")),
-      menuItem("Series", tabName = "series", icon = icon("chart-line")),
-      menuItem("Stocks", tabName = "stocks", icon = icon("dollar-sign")),
-      menuItem("Unemployment", tabName = "unemployment", icon = icon("users"))
+      menuItem("FRED-QD Series", tabName = "series", icon = icon("chart-line")),
+      menuItem("VAR Analysis", tabName = "var_analysis", icon = icon("project-diagram")),
+      menuItem("Unemployment", tabName = "unemployment", icon = icon("users")),
+      menuItem("Market Prices", tabName = "stocks", icon = icon("dollar-sign"))
     )
   ),
   dashboardBody(
@@ -21,8 +22,9 @@ ui <- dashboardPage(
     tabItems(
       tabItem(tabName = "home", h2("Home"), defineHomeUI("home")),
       tabItem(tabName = "series", defineSeriesUI("series")),
-      tabItem(tabName = "stocks", defineStocksUI("stocks")),
-      tabItem(tabName = "unemployment", defineUnemploymentUI("unemployment"))
+      tabItem(tabName = "var_analysis", defineVARAnalysisUI("var_analysis")),
+      tabItem(tabName = "unemployment", defineUnemploymentUI("unemployment")),
+      tabItem(tabName = "stocks", defineStocksUI("stocks"))
     )
   )
 )

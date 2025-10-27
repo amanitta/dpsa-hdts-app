@@ -4,15 +4,12 @@ defineUnemploymentPlotsUI <- function(id) {
   tagList(
     fluidRow(
       column(4, 
-        h4("State Selection"),
         uiOutput(ns("state_select"))
       ),
       column(4, 
-        h4("Date Range"),
         uiOutput(ns("date_range_select"))
       ),
       column(4, 
-        h4("Display Options"),
         br(),
         checkboxInput(ns("show_first_diff"), "Show First Differences", value = TRUE)
       )
@@ -45,7 +42,7 @@ defineUnemploymentPlotsServer <- function(id, input_file) {
     # Load unemployment data
     unemployment_data <- reactive({
       req(input_file)
-      
+
       if (!file.exists(input_file)) {
         return(NULL)
       }
@@ -53,17 +50,21 @@ defineUnemploymentPlotsServer <- function(id, input_file) {
       # Read the data
       tryCatch({
         data <- read.table(input_file, header = TRUE)
+        
+        # Create date sequence (assuming monthly data starting from 1976)
+        start_date <- as.Date("1976-01-01")
+        date_series <- seq(start_date, by = "month", length.out = nrow(data))
+        data_lev <- cbind(data.frame(date = date_series), data)
      
         # Calculate first differences
         first_diff <- diffM(data)
-
-        # Create date sequence (assuming monthly data starting from 1976)
-        start_date <- as.Date("1976-02-01")
-        date_series <- seq(start_date, by = "month", length.out = nrow(first_diff))
+        data_diff <- cbind(data.frame(date = date_series[-1]), first_diff)
         
-        data <- cbind(data.frame(date = date_series), first_diff)
-
-        return(data)
+        if (input$show_first_diff) {
+          return(data_diff)
+        } else {
+          return(data_lev)
+        }
       }, error = function(e) {
         showNotification(paste("Error reading unemployment data:", e$message), type = "error")
         return(NULL)
@@ -80,7 +81,7 @@ defineUnemploymentPlotsServer <- function(id, input_file) {
         ns("selected_states"),
         "Select States to Plot:",
         choices = setNames(states, states),
-        selected = NULL, # head(states, 5),  # Default to first 5 states
+        selected = if (!is.null(input$selected_states)) input$selected_states else "CA",
         multiple = TRUE,
         options = list(
           `actions-box` = TRUE,  # Add "Select All" and "Deselect All" buttons
@@ -130,14 +131,19 @@ defineUnemploymentPlotsServer <- function(id, input_file) {
     output$unemployment_plot <- renderPlotly({
       req(filtered_data())
       
+      title <- if (input$show_first_diff) {
+        "Variation of Unemployment Rate"
+      } else {
+        "Unemployment Rate"
+      }
+      
       plot_data <- filtered_data()
 
       create_time_series_plot(
         data = plot_data,
         x_col = "date",
         y_cols = input$selected_states,
-        title = "Variazione del Tasso di Disoccupazione",
-        yaxis_title = "Variazione (%)"
+        title = title
       )
     })
     
@@ -145,12 +151,12 @@ defineUnemploymentPlotsServer <- function(id, input_file) {
     output$summary_table <- DT::renderDataTable({
       req(filtered_data())
 
-            # Reshape the data to long format for plotting
+      # Reshape the data to long format for plotting
       filtered <- tidyr::pivot_longer(
         filtered_data(), 
         cols = -date, 
         names_to = "state", 
-        values_to = "first_difference"
+        values_to = "unemployment"
       )
       
       states <- unique(filtered$state)
@@ -159,15 +165,14 @@ defineUnemploymentPlotsServer <- function(id, input_file) {
       summary_list <- lapply(states, function(s) {
         state_data <- filtered[filtered$state == s, ]
         
-        if (input$show_first_diff) {
           # Statistics for first differences
-          values <- state_data$first_difference[!is.na(state_data$first_difference)]
+          values <- state_data$unemployment[!is.na(state_data$unemployment)]
           var_name <- "First Diff"
           
           if (length(values) > 0) {
             # Get latest first difference
-            latest_idx <- which.max(state_data$date[!is.na(state_data$first_difference)])
-            latest_value <- state_data$first_difference[!is.na(state_data$first_difference)][latest_idx]
+            latest_idx <- which.max(state_data$date[!is.na(state_data$unemployment)])
+            latest_value <- state_data$unemployment[!is.na(state_data$unemployment)][latest_idx]
             
             data.frame(
               State = s,
@@ -182,20 +187,6 @@ defineUnemploymentPlotsServer <- function(id, input_file) {
               check.names = FALSE
             )
           } else {
-            data.frame(
-              State = s,
-              `Mean First Diff` = NA,
-              `Median First Diff` = NA,
-              `Min First Diff` = NA,
-              `Max First Diff` = NA,
-              `Std Dev` = NA,
-              `Latest First Diff` = NA,
-              `Observations` = 0,
-              stringsAsFactors = FALSE,
-              check.names = FALSE
-            )
-          }
-        } else {
           # Statistics for unemployment rates
           unemployment_rates <- state_data$unemployment_rate[!is.na(state_data$unemployment_rate)]
           

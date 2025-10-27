@@ -6,9 +6,9 @@ defineStocksUI <- function(id) {
   ns <- NS(id)
   tagList(
     fluidPage(
-      h2("Stock Analysis - Exercise 04"),
-      p("Analisi delle serie storiche di 4 titoli azionari: Apple (AAPL), Microsoft (MSFT), Tesla (TSLA) e Crude Oil (CL_SPOT).
-        Questo modulo include l'analisi delle caratteristiche delle serie, la volatilità nel tempo e la stima di un modello DCC."),
+      h2("Price Analysis"),
+      p("Here we analyze the historical series of 4 assets: Apple (AAPL), Microsoft (MSFT), Tesla (TSLA), and Crude Oil (CL_SPOT).
+        This module includes the analysis of the characteristics of the series, volatility over time, and the estimation of a DCC model."),
       br(),
       defineStocksAnalysisSubmoduleUI(ns("stocks_analysis"))
     )

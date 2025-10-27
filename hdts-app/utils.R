@@ -24,6 +24,9 @@ get_plotly_theme <- function(fig, title = "", subtitle = "", xaxis_title = "Date
       zerolinecolor = "gray"
     ),
     legend = list(
+      yanchor = 'bottom',
+      xanchor = 'center',
+      y = -.4, x = 0.5, orientation = 'h',
       bgcolor = "rgba(0,0,0,0)",
       font = list(color = "white")
     )
@@ -34,7 +37,7 @@ get_plotly_theme <- function(fig, title = "", subtitle = "", xaxis_title = "Date
 
 # Create time series plot with consistent styling - matches series_select approach
 create_time_series_plot <- function(data, x_col, y_cols, names_mapping = NULL, title, 
-                                   subtitle = "", yaxis_title = "Value") {
+                                   subtitle = "", yaxis_title = "Value", xaxis_title = "Date") {
   p <- plot_ly()
   
   # Use provided names mapping or default to column names
@@ -70,27 +73,73 @@ create_time_series_plot <- function(data, x_col, y_cols, names_mapping = NULL, t
     }
   }
   
-  get_plotly_theme(p, title, subtitle, "Date", yaxis_title)
+  get_plotly_theme(p, title, subtitle, xaxis_title, yaxis_title)
+}
+
+# Create distribution plot
+create_distribution_plot <- function(data, series_name, title, 
+                                   subtitle = "", yaxis_title = "Density", xaxis_title = "Value") {
+  # Remove NAs
+  clean_data <- data[!is.na(data)]
+  
+  # Calculate statistics
+  data_mean <- mean(clean_data)
+  data_sd <- sd(clean_data)
+  data_min <- min(clean_data)
+  data_max <- max(clean_data)
+  
+  # Create histogram
+  p <- plot_ly() %>%
+    add_histogram(
+      x = clean_data,
+      histnorm = "probability density",
+      name = "Data Distribution",
+      marker = list(color = "#2E86AB", opacity = 0.7),
+      hovertemplate = paste(
+        "Bin: %{x}<br>",
+        "Density: %{y}<br>",
+        "<extra></extra>"
+      )
+    )
+  
+  # Add normal distribution overlay
+  x_range <- seq(data_min - 0.5 * data_sd, data_max + 0.5 * data_sd, length.out = 200)
+  normal_density <- dnorm(x_range, mean = data_mean, sd = data_sd)
+  
+  p <- p %>% add_lines(
+    x = x_range,
+    y = normal_density,
+    name = "Normal Distribution",
+    line = list(color = "#F18F01", width = 3),
+    hovertemplate = paste(
+      "Value: %{x}<br>",
+      "Normal Density: %{y}<br>",
+      "<extra></extra>"
+    )
+  )
+  
+  get_plotly_theme(p, title, subtitle, xaxis_title, yaxis_title)  
 }
 
 # Create ACF/PACF plot with consistent styling
-create_acf_pacf_plot <- function(series, lags, title, plot_type = "ACF") {
+create_acf_pacf_plot <- function(series, lags, ci = 0.95, plot_type = "ACF", 
+                              title, subtitle, yaxis_title = "", xaxis_title = "") {
   tryCatch({
     # Remove NA values
     clean_series <- series[!is.na(series)]
     
     if (length(clean_series) < 10) {
-      return(create_error_plot("Dati insufficienti per l'analisi"))
+      return(create_error_plot("Insufficient data"))
     }
     
     # Calculate ACF or PACF
     if (plot_type == "ACF") {
       result <- stats::acf(clean_series, lag.max = lags, plot = FALSE)
-      y_label <- "Autocorrelazione"
+      y_label <- "Autocorrelation"
       line_color <- "#3498db"
     } else {
       result <- stats::pacf(clean_series, lag.max = lags, plot = FALSE)
-      y_label <- "Autocorrelazione Parziale"
+      y_label <- "Partial Autocorrelation"
       line_color <- "#e74c3c"
     }
     
@@ -101,7 +150,7 @@ create_acf_pacf_plot <- function(series, lags, title, plot_type = "ACF") {
     )
     
     # Confidence intervals
-    ci <- qnorm(0.975) / sqrt(length(clean_series))
+    ci <- qnorm(ci) / sqrt(length(clean_series))
     
     p <- plot_ly()
     
@@ -113,7 +162,7 @@ create_acf_pacf_plot <- function(series, lags, title, plot_type = "ACF") {
       x = c(start_lag, max_lag), 
       y = c(ci, ci), 
       line = list(color = "gray", dash = "dash", width = 1), 
-      name = "95% CI", 
+      name = paste0(ci * 100,"% CI"), 
       showlegend = FALSE,
       hoverinfo = "skip"
     ) %>% add_lines(
@@ -144,7 +193,7 @@ create_acf_pacf_plot <- function(series, lags, title, plot_type = "ACF") {
       hovertemplate = paste0("Lag: %{x}<br>", y_label, ": %{y:.4f}<extra></extra>")
     )
     
-    p %>% layout(get_plotly_theme(title, "", "Lag", y_label))
+    get_plotly_theme(p, title, subtitle, xaxis_title, yaxis_title)  
     
   }, error = function(e) {
     create_error_plot(paste("Errore:", e$message))
@@ -175,12 +224,12 @@ transform_returns_data <- function(data, transform_type) {
 }
 
 # Get transform title suffix
-get_transform_title <- function(transform_type, base_title = "Rendimenti Logaritmici") {
+get_transform_title <- function(transform_type, base_title = "Log Returns") {
   switch(transform_type,
-    "abs_returns" = paste(base_title, "Assoluti"),
-    "squared_returns" = paste(base_title, "Quadratici"),
-    "absolute" = paste(base_title, "Assoluti"),      # backward compatibility
-    "squared" = paste(base_title, "Quadratici"),     # backward compatibility
+    "abs_returns" = paste(base_title, " - Absolute"),
+    "squared_returns" = paste(base_title, " - Squared"),
+    "absolute" = paste(base_title, " - Absolute"),      # backward compatibility
+    "squared" = paste(base_title, " - Squared"),     # backward compatibility
     base_title  # default for "returns"
   )
 }

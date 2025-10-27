@@ -4,8 +4,7 @@ defineSeriesSelectSubmoduleUI <- function(id) {
   tagList(
     fluidRow(
       column(4, uiOutput(ns("series_select"))),  # Series selection
-      column(4, uiOutput(ns("date_range_select"))),  # Date range selection
-      column(4, checkboxInput(ns("transform"), "Show Transformed Data", value = FALSE))
+      column(4, uiOutput(ns("date_range_select")))  # Date range selection
     ),
     
     tabsetPanel(
@@ -15,12 +14,14 @@ defineSeriesSelectSubmoduleUI <- function(id) {
       tabPanel("Time Series Plots", 
         br(),
         fluidRow(
+          column(4, checkboxInput(ns("transform"), "Show Transformed Data", value = FALSE)),
+          br(),
           column(12, plotlyOutput(ns("plot")))
         ),
         br(),
         fluidRow(
           column(12, 
-            h4("Comparable Returns (Z-score on Transformed Data)", style = "color: white;"),
+            h4("Comparable Returns (Z-score on Transformed Data)"),
             plotlyOutput(ns("comp_plot"))
           )
         )
@@ -31,11 +32,9 @@ defineSeriesSelectSubmoduleUI <- function(id) {
         br(),
         fluidRow(
           column(6,
-            h4("Select Series for Analysis"),
             uiOutput(ns("analysis_series_select"))
           ),
           column(6,
-            h4("Analysis Type"),
             radioButtons(ns("analysis_data_type"), 
                         "Data to Analyze:",
                         choices = c("Original Data" = "original",
@@ -47,9 +46,12 @@ defineSeriesSelectSubmoduleUI <- function(id) {
         tabsetPanel(
           tabPanel("Descriptive Statistics",
             br(),
-            DT::dataTableOutput(ns("desc_stats_table"))
+            fluidRow(
+              column(4, DT::dataTableOutput(ns("desc_stats_table"))),
+              column(8, plotlyOutput(ns("distribution_plot")))
+            )
           ),
-          
+
           tabPanel("Autocorrelation Analysis",
             br(),
             fluidRow(
@@ -188,7 +190,7 @@ defineSeriesSelectSubmoduleServer <- function(id, input_file, default_series) {
         min = date_range()$min,
         max = date_range()$max
       )
-        })
+    })
     
     # Filter data based on selected date range
     filtered_data <- reactive({
@@ -247,118 +249,36 @@ defineSeriesSelectSubmoduleServer <- function(id, input_file, default_series) {
       cmp
     })
 
-    # Render plot based on selected series and date range
+    # Series plot
     output$plot <- renderPlotly({
       req(filtered_data(), input$selected_series)
-      
-      plot_data <- filtered_data()
-      
-      # Initialize plot
-      p <- plot_ly()
-      
-      # Add traces for each selected series
-      for (series_name in input$selected_series) {
-        if (series_name %in% names(plot_data)) {
-          # Get series data, removing NA values
-          y_data <- plot_data[[series_name]]
-          x_data <- plot_data$date
-          
-          # Remove rows where y_data is NA
-          valid_indices <- !is.na(y_data)
-          y_clean <- y_data[valid_indices]
-          x_clean <- x_data[valid_indices]
-          
-          # Add line trace
-          p <- p %>% add_lines(
-            x = x_clean,
-            y = y_clean,
-            name = if (input$transform) paste(series_name, "(Transformed)") else series_name,
-            hovertemplate = paste(
-              "Date: %{x}<br>",
-              "Value: %{y}<br>",
-              "Series: ", series_name, "<br>",
-              "<extra></extra>"  # Removes the trace box
-            )
-          )
-        }
-      }
-      
-      # Customize layout similar to main.R style
-      p <- p %>% layout(
-        title = if (input$transform) "Economic Series (Transformed Data)" else "Economic Series (Original Data)",
-        plot_bgcolor = "#1e1e1e",
-        paper_bgcolor = "#1e1e1e",
-        font = list(color = "white"),
-        xaxis = list(
-          title = "Date",
-          gridcolor = "gray",
-          zerolinecolor = "gray"
-        ),
-        yaxis = list(
-          title = "Value",
-          gridcolor = "gray",
-          zerolinecolor = "gray"
-        ),
-        legend = list(
-          bgcolor = "rgba(0,0,0,0)",
-          font = list(color = "white")
-        )
+
+      create_time_series_plot(
+        data = filtered_data(),
+        x_col = "date",
+        y_cols = input$selected_series,
+        title = "FRED Series",
+        yaxis_title = "Value"
       )
-      
-      p
     })
 
-    # Render comparable returns plot automatically
+    # Comparable returns plot
     output$comp_plot <- renderPlotly({
       req(comp_returns(), input$selected_series)
       cmp <- comp_returns()
 
-      p2 <- plot_ly()
-      for (nm in input$selected_series) {
-        if (nm %in% names(cmp)) {
-          y <- cmp[[nm]]
-          x <- cmp$date
-          valid <- !is.na(y)
-          if (length(x[valid]) > 0 && length(y[valid]) > 0) {
-            p2 <- p2 %>% add_lines(
-              x = x[valid], 
-              y = y[valid], 
-              name = nm,
-              hovertemplate = paste(
-                "Date: %{x}<br>",
-                "Standardized Value: %{y}<br>",
-                "Series: ", nm, "<br>",
-                "<extra></extra>"  # Removes the trace box
-              )
-            )
-          }
-        }
-      }
-
-      # Apply same styling as main plot
-      p2 %>% layout(
+      create_time_series_plot(
+        data = cmp,
+        x_col = "date",
+        y_cols = input$selected_series,
         title = "Comparable (Standardized) Returns",
-        plot_bgcolor = "#1e1e1e",
-        paper_bgcolor = "#1e1e1e",
-        font = list(color = "white"),
-        xaxis = list(
-          title = "Date",
-          gridcolor = "gray",
-          zerolinecolor = "gray"
-        ),
-        yaxis = list(
-          title = "Standardized Return",
-          gridcolor = "gray",
-          zerolinecolor = "gray"
-        ),
-        legend = list(
-          bgcolor = "rgba(0,0,0,0)",
-          font = list(color = "white")
-        )
+        yaxis_title = "Value"
       )
     })
     
+    ########################################
     # === TIME SERIES ANALYSIS FUNCTIONS ===
+    ########################################
     
     # Series selection for analysis (only from selected series in plots tab)
     output$analysis_series_select <- renderUI({
@@ -441,6 +361,16 @@ defineSeriesSelectSubmoduleServer <- function(id, input_file, default_series) {
                     caption = paste("Descriptive Statistics for", series_name))
     })
     
+    # Distribution Plot
+    output$distribution_plot <- renderPlotly({
+      req(analysis_data())
+      
+      data_vec <- analysis_data()$data
+      series_name <- analysis_data()$series_name
+      
+      create_distribution_plot(data_vec, series_name, "Distribution Plot")
+    })
+    
     # ACF Plot
     output$acf_plot <- renderPlotly({
       req(analysis_data(), input$max_lags)
@@ -448,76 +378,16 @@ defineSeriesSelectSubmoduleServer <- function(id, input_file, default_series) {
       data_vec <- analysis_data()$data
       series_name <- analysis_data()$series_name
       
-      if (length(data_vec) < 10) {
-        p <- plot_ly() %>% layout(
-          title = "Insufficient data for ACF",
-          plot_bgcolor = "#1e1e1e",
-          paper_bgcolor = "#1e1e1e",
-          font = list(color = "white")
-        )
-        return(p)
-      }
-      
       # Determine maximum lags (limited by user input and data length)
       max_possible_lags <- floor(length(data_vec) / 4)
       selected_lags <- min(input$max_lags, max_possible_lags, 50)
       
-      # Calculate ACF
-      acf_result <- acf(data_vec, plot = FALSE, lag.max = selected_lags)
-      
-      # Calculate 95% confidence intervals
-      n <- length(data_vec)
-      ci_level <- 1.96/sqrt(n)
-      
       # Create ACF plot with consistent styling
-      p <- plot_ly() %>%
-        add_bars(
-          x = as.numeric(acf_result$lag), 
-          y = as.numeric(acf_result$acf), 
-          name = "ACF",
-          marker = list(color = "#2E86AB"),
-          hovertemplate = paste(
-            "Lag: %{x}<br>",
-            "ACF: %{y}<br>",
-            "<extra></extra>"
-          )
-        ) %>%
-        add_lines(
-          x = c(0, max(acf_result$lag)), 
-          y = c(ci_level, ci_level), 
-          line = list(color = "red", dash = "dash", width = 2), 
-          name = "95% CI",
-          hoverinfo = "none"
-        ) %>%
-        add_lines(
-          x = c(0, max(acf_result$lag)), 
-          y = c(-ci_level, -ci_level), 
-          line = list(color = "red", dash = "dash", width = 2), 
-          showlegend = FALSE,
-          hoverinfo = "none"
-        ) %>%
-        layout(
-          title = paste("Autocorrelation Function -", series_name),
-          plot_bgcolor = "#1e1e1e",
-          paper_bgcolor = "#1e1e1e",
-          font = list(color = "white"),
-          xaxis = list(
-            title = "Lag",
-            gridcolor = "gray",
-            zerolinecolor = "gray"
-          ),
-          yaxis = list(
-            title = "Autocorrelation",
-            gridcolor = "gray",
-            zerolinecolor = "white"
-          ),
-          legend = list(
-            bgcolor = "rgba(0,0,0,0)",
-            font = list(color = "white")
-          )
-        )
-      
-      p
+      create_acf_pacf_plot(data_vec, selected_lags, ci = 0.95, plot_type = "ACF",
+                            title = paste("Autocorrelation -", series_name),
+                            subtitle = paste("Max Lags:", selected_lags),
+                            yaxis_title = "ACF",
+                            xaxis_title = "Lag")
     })
     
     # PACF Plot
@@ -527,76 +397,16 @@ defineSeriesSelectSubmoduleServer <- function(id, input_file, default_series) {
       data_vec <- analysis_data()$data
       series_name <- analysis_data()$series_name
       
-      if (length(data_vec) < 10) {
-        p <- plot_ly() %>% layout(
-          title = "Insufficient data for PACF",
-          plot_bgcolor = "#1e1e1e",
-          paper_bgcolor = "#1e1e1e",
-          font = list(color = "white")
-        )
-        return(p)
-      }
-      
       # Determine maximum lags (limited by user input and data length)
       max_possible_lags <- floor(length(data_vec) / 4)
       selected_lags <- min(input$max_lags, max_possible_lags, 50)
       
-      # Calculate PACF
-      pacf_result <- pacf(data_vec, plot = FALSE, lag.max = selected_lags)
-      
-      # Calculate 95% confidence intervals
-      n <- length(data_vec)
-      ci_level <- 1.96/sqrt(n)
-      
-      # Create PACF plot with consistent styling
-      p <- plot_ly() %>%
-        add_bars(
-          x = as.numeric(pacf_result$lag), 
-          y = as.numeric(pacf_result$acf), 
-          name = "PACF",
-          marker = list(color = "#F18F01"),
-          hovertemplate = paste(
-            "Lag: %{x}<br>",
-            "PACF: %{y}<br>",
-            "<extra></extra>"
-          )
-        ) %>%
-        add_lines(
-          x = c(1, max(pacf_result$lag)), 
-          y = c(ci_level, ci_level), 
-          line = list(color = "red", dash = "dash", width = 2), 
-          name = "95% CI",
-          hoverinfo = "none"
-        ) %>%
-        add_lines(
-          x = c(1, max(pacf_result$lag)), 
-          y = c(-ci_level, -ci_level), 
-          line = list(color = "red", dash = "dash", width = 2), 
-          showlegend = FALSE,
-          hoverinfo = "none"
-        ) %>%
-        layout(
-          title = paste("Partial Autocorrelation Function -", series_name),
-          plot_bgcolor = "#1e1e1e",
-          paper_bgcolor = "#1e1e1e",
-          font = list(color = "white"),
-          xaxis = list(
-            title = "Lag",
-            gridcolor = "gray",
-            zerolinecolor = "gray"
-          ),
-          yaxis = list(
-            title = "Partial Autocorrelation",
-            gridcolor = "gray",
-            zerolinecolor = "white"
-          ),
-          legend = list(
-            bgcolor = "rgba(0,0,0,0)",
-            font = list(color = "white")
-          )
-        )
-      
-      p
+      # Create ACF plot with consistent styling
+      create_acf_pacf_plot(data_vec, selected_lags, ci = 0.95, plot_type = "PACF",
+                            title = paste("Partial Autocorrelation -", series_name),
+                            subtitle = paste("Max Lags:", selected_lags),
+                            yaxis_title = "PACF",
+                            xaxis_title = "Lag")
     })
     
     # Statistical Tests Table
@@ -728,5 +538,12 @@ defineSeriesSelectSubmoduleServer <- function(id, input_file, default_series) {
                     options = list(pageLength = 10, dom = 't'),
                     caption = paste("KPSS Test for", series_name))
     })
+    
+    # Return the filtered data and selected series for use by other modules
+    return(list(
+      filtered_data = filtered_data,
+      comp_returns = comp_returns,
+      selected_series = reactive({ input$selected_series })
+    ))
   })
 }
